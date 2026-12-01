@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Tooltip, TextInput, rem, Modal, Button, Text, Group } from "@mantine/core";
+import { useRef, useState } from "react";
+import { Alert, FileButton, Tooltip, TextInput, rem, Modal, Button, Text, Group } from "@mantine/core";
 import {
   IconPlus,
   IconSearch,
@@ -11,6 +11,9 @@ import { notifications } from "@mantine/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { useAddScreenshot } from "../../Screenshots/hook/useAddScreenshot";
 import { deleteScreenshotImage } from "../../Screenshots/service/screenshot.service";
+import { LibraryError } from "../../../components/LibraryPage";
+import { IMAGE_ACCEPT } from "../../../services/uploadMedia";
+import { searchText } from "../../../utils/searchText";
 import classes from "./ScreenshotsTable.module.css";
 
 function formatSize(bytes?: number): string {
@@ -20,14 +23,17 @@ function formatSize(bytes?: number): string {
   return `${(kb / 1024).toFixed(1)} MB`;
 }
 
-function formatDate(dateVal?: any): string {
+const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
+
+function formatDate(dateVal?: Date | string): string {
   if (!dateVal) return "-";
   const d = new Date(dateVal);
-  return isNaN(d.getTime()) ? "-" : d.toLocaleDateString();
+  return Number.isNaN(d.getTime()) ? "-" : dateFormat.format(d);
 }
 
 export function ScreenshotsTable() {
-  const { images, loading, fetchImages, addScreenshot, uploading, progress } = useAddScreenshot();
+  const { images, loading, loadError, fetchImages, addScreenshot, uploading, progress, failedUpload, fileError } = useAddScreenshot();
+  const resetUpload = useRef<() => void>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Control de eliminación
@@ -49,21 +55,20 @@ export function ScreenshotsTable() {
   };
 
   const handleDeleteConfirm = async () => {
-    if (!deleteFileId) return;
+    if (!deleteFileId || deleting) return;
     setDeleting(true);
     try {
       await deleteScreenshotImage(deleteFileId);
       fetchImages();
       notifications.show({
-        title: "Screenshot eliminada",
-        message: `La screenshot "${deleteFileName}" se ha eliminado correctamente.`,
+        title: "Captura eliminada",
+        message: `Se eliminó «${deleteFileName}».`,
         color: "blue",
       });
       handleCloseDelete();
-    } catch (err: any) {
+    } catch {
       notifications.show({
-        title: "Oops, pasó algo",
-        message: err.message || "No se pudo eliminar la screenshot.",
+        message: "No pudimos eliminar la captura. Vuelve a intentarlo.",
         color: "red",
       });
     } finally {
@@ -71,9 +76,9 @@ export function ScreenshotsTable() {
     }
   };
 
-  const safeImages = Array.isArray(images) ? images : [];
-  const filteredImages = safeImages.filter((img) =>
-    img?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+  const query = searchText(searchQuery);
+  const filteredImages = images.filter((img) =>
+    searchText(img.name).includes(query)
   );
 
   const rows = filteredImages.map((row) => {
@@ -121,17 +126,17 @@ export function ScreenshotsTable() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className={classes.actionBtn}
-                aria-label={`Ver screenshot ${row.name} original`}
+                aria-label={`Abrir captura original: ${row.name}`}
               >
                 <IconExternalLink size={16} />
               </a>
             </Tooltip>
             {fileId && (
-              <Tooltip label="Eliminar screenshot" radius="sm">
+              <Tooltip label="Eliminar captura" radius="sm">
                 <button
                   className={`${classes.actionBtn} ${classes.actionBtnDelete}`}
                   onClick={() => handleOpenDelete(fileId, row.name)}
-                  aria-label={`Eliminar screenshot ${row.name}`}
+                  aria-label={`Eliminar captura: ${row.name}`}
                 >
                   <IconTrash size={16} stroke={2} />
                 </button>
@@ -148,7 +153,8 @@ export function ScreenshotsTable() {
       {/* Barra superior de búsqueda y subida */}
       <div className={classes.searchBar}>
         <TextInput
-          placeholder="Buscar screenshots por nombre..."
+          placeholder="Buscar por nombre"
+          aria-label="Buscar capturas por nombre"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           leftSection={
@@ -171,27 +177,24 @@ export function ScreenshotsTable() {
             },
           }}
         />
-        <motion.label
-          className={classes.uploadButton}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          title="Subir nueva screenshot"
-        >
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            style={{ display: "none" }}
-            disabled={uploading}
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              void addScreenshot(file);
-            }}
-          />
-          <IconPlus size={16} />
-          <span>Subir Screenshot</span>
-        </motion.label>
+        <FileButton accept={IMAGE_ACCEPT} disabled={uploading} resetRef={resetUpload}
+          onChange={(file) => {
+            resetUpload.current?.();
+            if (file) void addScreenshot(file);
+          }}>
+          {(props) => (
+            <button {...props} type="button" className={classes.uploadButton} disabled={uploading}>
+              <IconPlus size={16} aria-hidden="true" />
+              Subir captura
+            </button>
+          )}
+        </FileButton>
       </div>
+
+      {fileError && <Alert color="red" role="alert">{fileError}</Alert>}
+      {failedUpload && <LibraryError message={failedUpload.message}
+        onRetry={() => { void addScreenshot(failedUpload.file); }} retrying={uploading} />}
+      {loadError && <LibraryError message="No pudimos cargar las capturas." onRetry={fetchImages} retrying={loading} />}
 
       {/* Progreso de subida */}
       <AnimatePresence>
@@ -229,7 +232,7 @@ export function ScreenshotsTable() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {loading && !images.length && !loadError ? (
                 <tr>
                   <td
                     colSpan={5}
@@ -240,12 +243,12 @@ export function ScreenshotsTable() {
                       color: "var(--text-muted)",
                     }}
                   >
-                    Cargando screenshots...
+                    Cargando capturas…
                   </td>
                 </tr>
               ) : rows.length > 0 ? (
                 rows
-              ) : (
+              ) : !loadError && (
                 <tr>
                   <td
                     colSpan={5}
@@ -261,7 +264,7 @@ export function ScreenshotsTable() {
                       stroke={1}
                       style={{ marginBottom: "8px", opacity: 0.5 }}
                     />
-                    <p>No se encontraron screenshots.</p>
+                    <p>{query ? "No encontramos capturas con ese nombre." : "Aún no hay capturas publicadas."}</p>
                   </td>
                 </tr>
               )}
@@ -274,7 +277,7 @@ export function ScreenshotsTable() {
       <Modal
         opened={deleteModalOpen}
         onClose={handleCloseDelete}
-        title="Eliminar Screenshot"
+        title="Eliminar captura"
         centered
         radius="md"
         styles={{
@@ -289,8 +292,7 @@ export function ScreenshotsTable() {
         }}
       >
         <Text size="sm" style={{ color: "var(--text-secondary)" }}>
-          ¿Estás seguro de realizar esta acción con la screenshot{" "}
-          <strong>{deleteFileName}</strong>? Esta acción la borrará permanentemente y no se podrá deshacer.
+          Se eliminará permanentemente la captura «<strong>{deleteFileName}</strong>».
         </Text>
         <Group justify="flex-end" mt="xl">
           <Button
@@ -323,7 +325,7 @@ export function ScreenshotsTable() {
               },
             }}
           >
-            Eliminar
+            Eliminar captura
           </Button>
         </Group>
       </Modal>

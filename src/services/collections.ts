@@ -22,12 +22,24 @@ export async function getCollections() {
   const items = snapshot.docs
     .filter((item) => item.id !== featuredDoc.id)
     .map((item) => {
-      const fields = item.data() as CollectionValues;
-      return { ...fields, id: item.id };
+      const fields = item.data();
+      return {
+        id: item.id,
+        title: typeof fields.title === "string" && fields.title.trim() ? fields.title : "Colección sin título",
+        description: typeof fields.description === "string" ? fields.description : "",
+        clipIds: collectionIds(fields.clipIds),
+        screenshotIds: collectionIds(fields.screenshotIds),
+        coverUrl: typeof fields.coverUrl === "string" ? fields.coverUrl : "",
+        ownerUid: typeof fields.ownerUid === "string" ? fields.ownerUid : undefined,
+      };
     })
     .sort((a, b) => a.title.localeCompare(b.title, "es"));
   const featuredId = snapshot.docs.find((item) => item.id === featuredDoc.id)?.data().collectionId as string | undefined;
   return { items, featuredId };
+}
+
+function collectionIds(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === "string" && id.trim()))] : [];
 }
 
 export async function saveCollection(id: string, values: CollectionValues) {

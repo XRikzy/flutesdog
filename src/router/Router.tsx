@@ -1,4 +1,6 @@
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router-dom'
+import { Button, Text } from '@mantine/core'
+import { LibraryPage } from '../components/LibraryPage'
 import { LandingPage } from '../components'
 import { Screenshots, Clips, Dashboard, Home } from '../pages'
 import { ClipDetail } from '../pages/Clips/ClipDetail'
@@ -36,6 +38,12 @@ const router = createBrowserRouter([
       {
         element: <RequireAdmin />,
         children: [{ path: '/dashboard', element: <Dashboard /> }],
+      },
+      {
+        path: '*',
+        element: <LibraryPage title="Página no encontrada" actions={<Button component={Link} to="/">Volver al inicio</Button>}>
+          <Text>El enlace puede haber cambiado. Puedes seguir explorando los <Link to="/clips">clips de la biblioteca</Link>.</Text>
+        </LibraryPage>,
       },
     ]
   }

@@ -1,16 +1,13 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Button, FileButton, Group, Image, Modal, Stack, TagsInput, Text, TextInput } from "@mantine/core";
+import { Alert, Button, FileButton, Group, Image, Modal, Stack, TagsInput, Text, TextInput } from "@mantine/core";
 import { IconUpload, IconCheck, IconAlertCircle, IconPhotoPlus } from "@tabler/icons-react";
 import { motion, AnimatePresence } from "motion/react";
 import { notifications } from "@mantine/notifications";
 import { AddClipValues } from "../../../../constants/documents";
 import { useAddClips } from "../../../../hooks/Clips/useAddClips";
-import { uploadMedia } from "../../../../services/uploadMedia";
+import { IMAGE_ACCEPT, UPLOAD_LIMITS_MIB, VIDEO_ACCEPT, uploadFileError, uploadMedia } from "../../../../services/uploadMedia";
 import classes from "./ClipsModalAdd.module.css";
 import { useForm } from "@mantine/form";
-
-const MAX_SIZE_MIB = 240;
-const ACCEPTED_EXTENSIONS = ".mp4,.mov,.webm";
 
 export type Props = {
   opened: boolean;
@@ -32,10 +29,19 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [videoFileError, setVideoFileError] = useState("");
+  const [thumbnailError, setThumbnailError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const lastFile = useRef<File>();
+  const transfer = useRef<AbortController>();
+  const publishing = useRef(false);
   const thumbnailInput = useRef<() => void>(null);
   const uploadedThumbnail = useRef<{ file: File; url: string }>();
   const busy = loading || saving;
   const uploadInProgress = uploadState === "uploading";
+
+  useEffect(() => () => transfer.current?.abort(), []);
 
   useEffect(() => {
     if (!thumbnail) return;
@@ -47,14 +53,16 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
   const clearThumbnail = useCallback(() => {
     setThumbnail(null);
     setThumbnailPreview("");
+    setThumbnailError("");
     uploadedThumbnail.current = undefined;
     thumbnailInput.current?.();
   }, []);
 
   const selectThumbnail = (file: File | null) => {
     if (!file || busy) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
-      notifications.show({ color: "red", message: "Elige una miniatura JPG, PNG o WebP de hasta 10 MiB." });
+    const invalid = uploadFileError(file, "clip-thumbnail");
+    setThumbnailError(invalid || "");
+    if (invalid) {
       thumbnailInput.current?.();
       return;
     }
@@ -76,45 +84,55 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
     setUploadProgress(0);
     setUploadedUrl("");
     setSelectedFileName("");
+    setUploadMessage("");
+    setVideoFileError("");
+    setSaveError("");
+    lastFile.current = undefined;
     clearThumbnail();
   }, [form, clearThumbnail]);
 
   const handleClose = useCallback(() => {
+    transfer.current?.abort();
+    transfer.current = undefined;
     handleReset();
     close();
   }, [close, handleReset]);
 
   const handleFileSelect = async (file: File | null) => {
-    if (!file || uploadInProgress || uploadState === "done") return;
-    if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) {
-      notifications.show({ title: "Formato inválido", message: "Solo se aceptan MP4, MOV y WEBM.", color: "red" });
-      return;
-    }
-    const sizeMiB = file.size / 1024 / 1024;
-    if (sizeMiB > MAX_SIZE_MIB) {
-      notifications.show({ title: "Archivo muy grande", message: `El máximo es ${MAX_SIZE_MIB} MiB por video.`, color: "red" });
-      return;
-    }
+    if (!file || transfer.current || uploadState === "done" || busy) return;
+    const invalid = uploadFileError(file, "clip");
+    setVideoFileError(invalid || "");
+    if (invalid) return;
     setSelectedFileName(file.name);
+    lastFile.current = file;
+    const controller = new AbortController();
+    transfer.current = controller;
     setUploadState("uploading");
+    setUploadMessage("");
     setUploadProgress(0);
     try {
-      setUploadedUrl(await uploadMedia(file, "clip", setUploadProgress));
+      const url = await uploadMedia(file, "clip", (progress) => {
+        if (!controller.signal.aborted) setUploadProgress(progress);
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      setUploadedUrl(url);
       setUploadState("done");
     } catch (error) {
-      setUploadState("error");
-      notifications.show({
-        title: "Error de subida",
-        message: error instanceof Error ? error.message : "No pudimos subir el video.",
-        color: "red",
-      });
+      if (!controller.signal.aborted) {
+        setUploadState("error");
+        setUploadMessage(error instanceof Error ? error.message : "No pudimos subir el video.");
+      }
+    } finally {
+      if (transfer.current === controller) transfer.current = undefined;
     }
   };
 
   const handleSubmit = useCallback(
     async (values: { title: string; tag: string[] }) => {
-      if (!uploadedUrl || busy) return;
+      if (!uploadedUrl || publishing.current) return;
+      publishing.current = true;
       setSaving(true);
+      setSaveError("");
       try {
         let thumbnailUrl: string | undefined;
         if (thumbnail) {
@@ -132,15 +150,19 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
         };
         await addData(clipData);
         refetch();
-        notifications.show({ title: "¡Clip agregado!", message: "El video se ha subido y guardado correctamente." });
+        notifications.show({ message: "Clip publicado." });
         handleClose();
       } catch (error) {
-        notifications.show({ title: "Error", message: error instanceof Error ? error.message : "No pudimos guardar el clip.", color: "red" });
+        const code = typeof error === "object" && error && "code" in error ? error.code : undefined;
+        setSaveError(code === "permission-denied"
+          ? "Tu cuenta no tiene permiso para publicar este clip. Comprueba la sesión."
+          : "No pudimos guardar el clip. Tu borrador se conserva y puedes reintentar.");
       } finally {
+        publishing.current = false;
         setSaving(false);
       }
     },
-    [uploadedUrl, thumbnail, busy, addData, refetch, handleClose]
+    [uploadedUrl, thumbnail, addData, refetch, handleClose]
   );
 
   const canSave = uploadState === "done" && uploadedUrl !== "";
@@ -149,20 +171,22 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
     <Modal
       opened={opened}
       onClose={handleClose}
-      withCloseButton={!uploadInProgress && !busy}
-      closeOnEscape={!uploadInProgress && !busy}
+      withCloseButton={!busy}
+      closeOnEscape={!busy}
       closeOnClickOutside={!uploadInProgress && !busy}
-      title="Agregar clip"
+      closeButtonProps={{ "aria-label": "Cerrar formulario de clip" }}
+      title="Subir clip"
       centered
       radius={15}
       size="md"
     >
-      <form onSubmit={form.onSubmit(handleSubmit)}>
+      <form onSubmit={form.onSubmit(handleSubmit)} aria-busy={busy}>
         {/* Título */}
         <TextInput
           label="Título del clip"
-          placeholder="Ej: Jose se cae del puente"
+          placeholder="Ej. José se cae del puente"
           withAsterisk
+          disabled={busy}
           mb="sm"
           key={form.key("title")}
           {...form.getInputProps("title")}
@@ -170,8 +194,10 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
 
         {/* Tags */}
         <TagsInput
-          label="Tags"
-          placeholder="Enter para agregar tag"
+          label="Etiquetas"
+          description="Pulsa Intro después de cada etiqueta."
+          placeholder="Ej. Caídas"
+          disabled={busy}
           mb="md"
           key={form.key("tag")}
           {...form.getInputProps("tag")}
@@ -189,15 +215,6 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
             const f = e.dataTransfer.files[0] ?? null;
             handleFileSelect(f);
           }}
-          onClick={() => {
-            if (uploadState === "idle" || uploadState === "error") {
-              const input = document.createElement("input");
-              input.type = "file";
-              input.accept = ACCEPTED_EXTENSIONS;
-              input.onchange = (e) => handleFileSelect((e.target as HTMLInputElement).files?.[0] ?? null);
-              input.click();
-            }
-          }}
         >
           <AnimatePresence mode="wait">
             {uploadState === "idle" && (
@@ -210,8 +227,7 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
               >
                 <IconUpload size={28} stroke={1.5} color="var(--text-muted)" />
                 <p className={classes.dropTitle}>Arrastra tu video aquí</p>
-                <p className={classes.dropSub}>o haz clic para seleccionar</p>
-                <p className={classes.dropHint}>MP4, MOV, WebM</p>
+                <p className={classes.dropHint}>MP4, MOV o WebM · Hasta {UPLOAD_LIMITS_MIB.clip} MiB</p>
               </motion.div>
             )}
 
@@ -226,7 +242,7 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
                 <p className={classes.dropTitle} style={{ marginBottom: 12 }}>
                   Subiendo video…
                 </p>
-                <div className={classes.progressBar}>
+                <div className={classes.progressBar} role="progressbar" aria-label="Subiendo video" aria-valuenow={uploadProgress}>
                   <motion.div
                     className={classes.progressFill}
                     initial={{ width: 0 }}
@@ -235,7 +251,7 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
                   />
                 </div>
                 <p className={classes.dropHint} style={{ marginTop: 8 }}>
-                  {uploadProgress}% completado
+                  {uploadProgress === 100 ? "Terminando la subida…" : `${uploadProgress}% subido`}
                 </p>
                 <p className={classes.dropSub}>{selectedFileName}</p>
               </motion.div>
@@ -255,7 +271,7 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
                 >
                   <IconCheck size={32} stroke={2} color="var(--accent)" />
                 </motion.div>
-                <p className={classes.dropTitle}>Video subido correctamente</p>
+                <p className={classes.dropTitle}>Video listo para publicar</p>
                 <p className={classes.dropSub}>{selectedFileName}</p>
               </motion.div>
             )}
@@ -268,42 +284,62 @@ export const ClipsModalAdd = ({ opened, close, refetch }: Props) => {
                 animate={{ opacity: 1 }}
               >
                 <IconAlertCircle size={28} stroke={1.5} color="#ff4444" />
-                <p className={classes.dropTitle} style={{ color: "#ff4444" }}>
-                  Error al subir
-                </p>
-                <p className={classes.dropSub}>Haz clic para intentar de nuevo</p>
+                <p className={classes.dropTitle}>{selectedFileName}</p>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <Text size="sm" c="dimmed" mt="xs">Máximo de {MAX_SIZE_MIB} MiB por video.</Text>
+        {videoFileError && <Alert mt="xs" color="red" role="alert">{videoFileError}</Alert>}
+        {uploadMessage && <Alert mt="xs" color={uploadState === "error" ? "red" : "blue"}
+          role={uploadState === "error" ? "alert" : "status"}>{uploadMessage}</Alert>}
+        <Group gap="xs" mt="xs">
+          {(uploadState === "idle" || uploadState === "error") && (
+            <FileButton onChange={handleFileSelect} accept={VIDEO_ACCEPT}>
+              {(props) => <Button {...props} type="button" variant="light">Elegir video</Button>}
+            </FileButton>
+          )}
+          {!uploadInProgress && uploadState !== "done" && lastFile.current && (
+            <Button type="button" variant="default" onClick={() => { void handleFileSelect(lastFile.current ?? null); }}>
+              {uploadState === "error" ? "Reintentar subida" : "Volver a subir"}
+            </Button>
+          )}
+          {uploadInProgress && <Button type="button" variant="default" onClick={() => {
+            transfer.current?.abort();
+            transfer.current = undefined;
+            setUploadState("idle");
+            setUploadMessage("Subida detenida. Puedes volver a subir el mismo video.");
+          }}>Detener subida</Button>}
+        </Group>
+        {!canSave && <Text size="sm" c="dimmed" mt="xs">Para publicar el clip, escribe un título y sube un video.</Text>}
 
         <Stack gap="xs" mt="md">
           <Text size="sm" fw={600}>Miniatura opcional</Text>
+          <Text size="sm" c="dimmed">JPG, PNG o WebP de hasta {UPLOAD_LIMITS_MIB["clip-thumbnail"]} MiB.</Text>
           <Image src={thumbnail && thumbnailPreview ? thumbnailPreview : "/assets/hero.png"}
             fallbackSrc="/assets/hero.png" alt="Vista previa de la miniatura" radius="sm"
             style={{ aspectRatio: "16 / 9", maxWidth: 260, objectFit: "cover" }} />
           <Group gap="xs">
-            <FileButton resetRef={thumbnailInput} onChange={selectThumbnail} accept="image/jpeg,image/png,image/webp">
+            <FileButton resetRef={thumbnailInput} onChange={selectThumbnail} accept={IMAGE_ACCEPT}>
               {(props) => <Button {...props} type="button" variant="light" size="xs" disabled={busy} leftSection={<IconPhotoPlus size={16} />}>
                 {thumbnail ? "Cambiar miniatura" : "Elegir miniatura"}
               </Button>}
             </FileButton>
             {thumbnail && <Button type="button" size="xs" variant="subtle" disabled={busy} onClick={clearThumbnail}>Usar predeterminada</Button>}
           </Group>
+          {thumbnailError && <Alert color="red" role="alert">{thumbnailError}</Alert>}
         </Stack>
 
+        {saveError && <Alert mt="md" color="red" role="alert">{saveError}</Alert>}
         <Group justify="flex-end" mt="md">
-          <Button onClick={handleClose} disabled={uploadInProgress || busy} variant="default" color="gray">
+          <Button type="button" onClick={handleClose} disabled={busy} variant="default" color="gray">
             Cancelar
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={!canSave}
-            title={!canSave ? "Primero sube un video" : ""}
           >
-            Guardar clip
+            {saveError ? "Reintentar publicación" : "Publicar clip"}
           </Button>
         </Group>
       </form>

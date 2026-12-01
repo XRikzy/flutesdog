@@ -14,6 +14,7 @@
   background: #000;
   border-radius: inherit;
 }
+.video:focus-visible { outline-offset: -3px; }
 
 /* Capa de carga inicial */
 .loadingOverlay {
@@ -26,6 +27,8 @@
   border-radius: inherit;
   pointer-events: none;
 }
+
+.loadingOverlay[data-poster] { background: rgb(0 0 0 / 32%); }
 
 .spinner {
   width: 36px;
@@ -49,16 +52,6 @@
   background: var(--bg-surface);
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
-}
-
-.actionsLabel {
-  font-family: var(--font-body);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  flex-shrink: 0;
 }
 
 .downloadBtn {
@@ -92,7 +85,7 @@
 }
 
 .downloadBtnPrimary:hover {
-  background: rgba(0, 85, 255, 0.2);
+  background: var(--bg-hover);
   border-color: var(--accent);
   color: var(--accent);
 }

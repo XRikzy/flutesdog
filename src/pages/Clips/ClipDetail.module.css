@@ -1,0 +1,99 @@
+.page {
+  padding-block: clamp(20px, 3vw, 40px) 48px;
+}
+
+.content { gap: clamp(16px, 2.4vw, 28px); }
+
+.content .back {
+  min-height: 44px;
+  padding-inline: 8px;
+  margin-inline-start: -8px;
+}
+
+.content .title {
+  max-inline-size: 24ch;
+  color: var(--text-primary);
+  font: 600 clamp(2rem, 4.5vw, 3.75rem)/1.06 var(--font-display);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 32px);
+}
+
+.player {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.player video { border-radius: 0; }
+.player button { min-height: 44px; }
+
+.details {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  color: var(--text-secondary);
+}
+
+.metadata > svg { color: var(--accent); }
+.metadata h2 { margin-bottom: 6px; color: var(--text-primary); font-size: 0.875rem; line-height: 1.25; }
+.metadata time { font-size: 0.875rem; }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.tags li {
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.metadata + .share {
+  padding-block-start: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.share button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+.share button:hover { background: var(--bg-hover); color: var(--accent-hover); }
+
+.loading { display: grid; gap: 24px; }
+.screenSkeleton { aspect-ratio: 16 / 9; }
+.empty p { margin-block-start: 12px; color: var(--text-secondary); }
+
+@media (min-width: 68rem) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(12.5rem, 24%); }
+  .details { padding: 20px; }
+}

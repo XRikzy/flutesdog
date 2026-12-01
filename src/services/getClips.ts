@@ -13,12 +13,12 @@ import { Ivideos } from "../constants/documents";
 function toClip(id: string, data: DocumentData): Ivideos {
   return {
     id,
-    title: data.title || "",
-    tag: data.tag || [],
-    embed: data.embed || "",
-    videoUrl: data.videoUrl || "",
-    thumbnailUrl: data.thumbnailUrl || "",
-    createdAt: data.createdAt || "",
+    title: typeof data.title === "string" && data.title.trim() ? data.title : "Clip sin título",
+    tag: Array.isArray(data.tag) ? data.tag.filter((tag): tag is string => typeof tag === "string" && !!tag.trim()) : [],
+    embed: typeof data.embed === "string" ? data.embed : "",
+    videoUrl: typeof data.videoUrl === "string" ? data.videoUrl : "",
+    thumbnailUrl: typeof data.thumbnailUrl === "string" ? data.thumbnailUrl : "",
+    createdAt: typeof data.createdAt === "string" ? data.createdAt : "",
   };
 }
 
@@ -39,19 +39,7 @@ export const getClipsByTitle = async (term: string) => {
 
     const querySnapshot = await getDocs(q);
 
-    const results = querySnapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        title: data.title || "",
-        tag: data.tag || [],
-        embed: data.embed || "",
-        videoUrl: data.videoUrl || "",
-        createdAt: data.createdAt || "",
-      } as Ivideos;
-    });
-    console.log(results);
-    return results;
+    return querySnapshot.docs.map((clip) => toClip(clip.id, clip.data()));
   } catch (error) {
     console.error("Error fetching documents: ", error);
     return [];

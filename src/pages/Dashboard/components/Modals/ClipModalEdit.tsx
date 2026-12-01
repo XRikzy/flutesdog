@@ -14,7 +14,7 @@ type EditProps = {
 
 export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
   const { editForm } = useClipsEditForm(data);
-  const { editData, error, loading } = useEditClips();
+  const { editData, loading } = useEditClips();
 
   // Resetear el formulario con la nueva data cuando se abra el modal
   useEffect(() => {
@@ -35,45 +35,21 @@ export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
     editForm.reset();
   }, [close, editForm]);
 
-  const handleButtonState = useCallback(
-    async (values: typeof editForm.values) => {
-      try {
-        const payload: {
-          title: string;
-          tag: string[];
-          embed?: string;
-          videoUrl?: string;
-          thumbnailUrl: string;
-        } = {
-          title: values.title,
-          tag: values.tag,
-          thumbnailUrl: values.thumbnailUrl.trim(),
-        };
-
-        if (data.videoUrl) {
-          payload.videoUrl = data.videoUrl;
-        } else {
-          payload.embed = values.embed;
-        }
-
-        await editData(data.id, payload);
-        refetch();
-        notifications.show({
-          title: "Datos actualizados",
-          message: `El clip "${values.title}" se ha actualizado correctamente.`,
-          color: "blue",
-        });
-        handleModalsCancel();
-      } catch (err: any) {
-        notifications.show({
-          title: "Oops, pasó algo",
-          message: error || err.message || "No se pudo actualizar el clip.",
-          color: "red",
-        });
-      }
-    },
-    [editData, data.id, data.videoUrl, refetch, handleModalsCancel, error]
-  );
+  const saveChanges = async (values: typeof editForm.values) => {
+    try {
+      await editData(data.id, {
+        title: values.title,
+        tag: values.tag,
+        thumbnailUrl: values.thumbnailUrl.trim(),
+        ...(data.videoUrl ? { videoUrl: data.videoUrl } : { embed: values.embed }),
+      });
+      refetch();
+      notifications.show({ message: "Cambios guardados." });
+      handleModalsCancel();
+    } catch {
+      notifications.show({ message: "No pudimos guardar los cambios. Vuelve a intentarlo.", color: "red" });
+    }
+  };
 
   return (
     <Modal
@@ -93,7 +69,7 @@ export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
         },
       }}
     >
-      <form onSubmit={editForm.onSubmit(handleButtonState)}>
+      <form onSubmit={editForm.onSubmit(saveChanges)}>
         <TextInput
           label="Título del clip"
           placeholder="Escribe el título"
@@ -103,8 +79,8 @@ export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
         />
 
         <TagsInput
-          label="Tags"
-          placeholder="Presiona Enter para agregar"
+          label="Etiquetas"
+          description="Pulsa Intro después de cada etiqueta."
           mt="md"
           key={editForm.key("tag")}
           {...editForm.getInputProps("tag")}
@@ -126,7 +102,7 @@ export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
           />
         ) : (
           <TextInput
-            label="URL del Embed (YouTube)"
+            label="Enlace de inserción de YouTube"
             placeholder="https://www.youtube.com/embed/..."
             withAsterisk
             mt="md"
@@ -136,7 +112,7 @@ export const ClipModalEdit = ({ opened, close, refetch, data }: EditProps) => {
         )}
 
         <TextInput
-          label="URL de la portada"
+          label="Enlace a la miniatura (opcional)"
           description="Imagen pública HTTPS. Déjala vacía para usar la portada automática."
           placeholder="https://media.ejemplo.com/portadas/clip.jpg"
           mt="md"

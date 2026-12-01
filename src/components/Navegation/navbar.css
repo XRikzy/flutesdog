@@ -1,49 +1,49 @@
 #library-sidebar.libraryPanel {
-  background: #0e1118;
-  border-inline-end: 1px solid #ffffff0d;
+  background: var(--bg-surface);
+  border-inline-end: 1px solid var(--border);
+}
+@media (max-width: 61.999em) {
+  #library-sidebar[data-menu-open="false"] { visibility: hidden; }
 }
 .librarySidebar { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.libraryNav { display: grid; align-content: start; gap: 2px; flex: 1; overflow-y: auto; padding: 3px; }
+.libraryNav { display: grid; align-content: start; gap: 4px; flex: 1; overflow-y: auto; padding: 4px; }
 .libraryLink {
-  --library-indicator-scale: 1;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 0 10px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
   border-radius: 8px;
 }
 .libraryLink svg { flex-shrink: 0; }
-.libraryLink:hover, .libraryAccountLink:hover { background: #ffffff08; color: var(--text-primary); }
+.libraryLink:hover, .libraryAccountLink:hover { background: var(--bg-hover); color: var(--text-primary); }
 .libraryLinkActive {
-  background: #ffffff08;
+  background: var(--bg-elevated);
   color: var(--text-primary);
   font-weight: 600;
 }
-.libraryLinkActive svg { color: var(--accent); }
 .libraryLinkActive::before {
   content: "";
   position: absolute;
   inset-inline-start: 0;
   top: 50%;
   translate: 0 -50%;
-  transform: scaleY(var(--library-indicator-scale));
-  width: 2px;
-  height: 14px;
+  width: 4px;
+  height: 16px;
   border-radius: 2px;
   background: var(--accent);
 }
-.libraryLink:last-child { margin-top: 8px; }
+.libraryLink[href="/dashboard"] { margin-top: 8px; }
 
 .libraryAccount {
-  margin-inline: 3px;
+  margin-inline: 4px;
   padding-top: 8px;
-  border-top: 1px solid #ffffff0d;
+  border-top: 1px solid var(--border);
 }
 .libraryAccountLink {
   display: flex;
@@ -53,13 +53,18 @@
   background: transparent;
   border: 0;
   cursor: pointer;
-  gap: 10px;
+  gap: 6px;
   min-height: 44px;
-  padding: 4px 7px;
+  padding: 4px 6px;
   color: var(--text-primary);
   border-radius: 8px;
   text-decoration: none;
 }
+.libraryAccountLink > :first-child { flex-shrink: 0; }
 .libraryAccountText { display: grid; gap: 2px; min-width: 0; font-size: 0.8rem; font-weight: 600; }
-.libraryAccountText > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libraryAccountText > span[title] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .libraryAccountText small { font-size: 0.72rem; font-weight: 400; color: var(--text-muted); }
+
+@media (pointer: coarse) {
+  .libraryLink { min-height: 44px; }
+}
