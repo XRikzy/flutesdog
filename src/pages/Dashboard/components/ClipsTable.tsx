@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Tooltip,
   TextInput,
+  Skeleton,
   rem,
 } from "@mantine/core";
 import {
@@ -22,6 +23,8 @@ import { IMAGEKIT_ENDPOINT } from "../../../utils/imageKit";
 import { getClipThumbnail } from "../../../utils/clipThumbnail";
 import { EditVideos } from "../../../constants/documents";
 import classes from "./ClipsTable.module.css";
+import { LibraryError } from "../../../components/LibraryPage";
+import { searchText } from "../../../utils/searchText";
 
 function getYoutubeThumbnail(embedUrl: string): string {
   if (!embedUrl) return "";
@@ -34,7 +37,7 @@ function getYoutubeThumbnail(embedUrl: string): string {
 
 export function ClipsTable() {
   const [openedAdd, { open: openAdd, close: closeAdd }] = useDisclosure(false);
-  const { data, refetch } = useGetClips();
+  const { data, refetch, error, loading, refreshing } = useGetClips();
   const [searchQuery, setSearchQuery] = useState("");
 
   // Control de eliminación
@@ -62,9 +65,8 @@ export function ClipsTable() {
     setEditData(undefined);
   };
 
-  const filteredData = data.filter((clip) =>
-    clip.title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const query = searchText(searchQuery);
+  const filteredData = data.filter((clip) => searchText(clip.title).includes(query));
 
   const rows = filteredData.map((row) => {
     const isNativeVideo = !!row.videoUrl;
@@ -183,15 +185,16 @@ export function ClipsTable() {
         <button
           className={classes.addButton}
           onClick={openAdd}
-          title="Agregar nuevo clip"
         >
           <IconPlus size={16} />
-          <span>Agregar Clip</span>
+          <span>Subir clip</span>
         </button>
       </div>
 
       {/* Tabla Premium */}
-      <div className={classes.tableCard}>
+      {error && <LibraryError message={error} onRetry={refetch} retrying={refreshing} />}
+      {loading && <Skeleton height={260} role="status" aria-label="Cargando clips" />}
+      {!loading && (!error || rows.length > 0) && <div className={classes.tableCard}>
         <div className={classes.tableScroll}>
           <table className={classes.table}>
             <thead>
@@ -222,14 +225,14 @@ export function ClipsTable() {
                       stroke={1}
                       style={{ marginBottom: "8px", opacity: 0.5 }}
                     />
-                    <p>No se encontraron clips que coincidan con la búsqueda.</p>
+                    <p>{query ? "No encontramos clips con ese título." : "Todavía no hay clips publicados."}</p>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
 
       {/* Modales */}
       <ClipsModalAdd opened={openedAdd} close={closeAdd} refetch={refetch} />

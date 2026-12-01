@@ -56,6 +56,25 @@ La portada usa `thumbnailUrl` del documento si contiene una URL HTTPS pública, 
 
 Al crear un clip se puede elegir una miniatura JPG, PNG o WebP de hasta 10 MiB. La API firma la subida en `clip-thumbnails/` de R2 y el frontend guarda su URL en `thumbnailUrl`. Despliega la API actualizada antes de usar la subida de miniaturas.
 
+## Publicar clips con cuentas normales
+
+Cualquier cuenta con sesión de Google puede pedir a la API una URL de subida para el video y su miniatura. Firestore autoriza por separado la creación del documento del clip. Añade esta condición `allow create` y su función al bloque existente `match /Clips/{clipId}`. Conserva los permisos actuales de lectura y los permisos de administrador para editar, eliminar y crear clips legacy. Sustituye `media[.]example[.]com` por el dominio de `R2_PUBLIC_BASE_URL`, escribiendo cada punto como `[.]`.
+
+```txt
+function validUploadedClip(clip) {
+  return clip.keys().hasAll(['title', 'tag', 'createdAt', 'videoUrl'])
+    && clip.keys().hasOnly(['title', 'tag', 'createdAt', 'videoUrl', 'thumbnailUrl'])
+    && clip.title is string && clip.title.size() > 0
+    && clip.tag is list && clip.createdAt is string
+    && clip.videoUrl is string
+    && clip.videoUrl.matches('https://media[.]example[.]com/clips/[a-f0-9-]{36}/[A-Za-z0-9_%-]+[.](mp4|mov|webm)')
+    && (!('thumbnailUrl' in clip) || (clip.thumbnailUrl is string
+      && clip.thumbnailUrl.matches('https://media[.]example[.]com/clip-thumbnails/[a-f0-9-]{36}/[A-Za-z0-9_%-]+[.](jpg|png|webp)')));
+}
+
+allow create: if request.auth != null && validUploadedClip(request.resource.data);
+```
+
 ## Colecciones
 
 En **Colecciones → Crear colección**, cualquier usuario con sesión de Google puede elegir clips y capturas, subir una portada y ver la vista previa antes de guardar. La portada usa la imagen propia, una captura de la colección o la imagen de Perro Flautas, en ese orden. En **Dashboard → Colecciones**, los administradores pueden editar y eliminar colecciones, reemplazar o quitar portadas y elegir una colección destacada. Al eliminar la destacada se limpia su referencia en la misma transacción. Las acciones sobre las colecciones conservan los archivos de R2.

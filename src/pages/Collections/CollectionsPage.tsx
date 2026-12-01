@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Alert, Anchor, Badge, Modal, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Badge, Modal, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { IconFolder, IconPlus, IconVideoOff } from "@tabler/icons-react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useCollections } from "../../hooks/useCollections";
 import { useGetClips } from "../../hooks/Clips/useGetClips";
-import { LibraryEmpty, LibraryPage } from "../../components/LibraryPage";
+import { LibraryEmpty, LibraryError, LibraryPage } from "../../components/LibraryPage";
 import library from "../../components/LibraryPage.module.css";
 import { ClipsGrid } from "../Clips/ClipsGrid";
 import { ScreenshotGallery } from "../Screenshots/ScreenshotGallery";
@@ -15,6 +15,7 @@ import type { MediaCollection } from "../../services/collections";
 import { CollectionCover, collectionCoverSources } from "./CollectionCover";
 import { CollectionEditor } from "./CollectionEditor";
 import classes from "./Collections.module.css";
+import type { AccountOutlet } from "../Home";
 
 export function CollectionCard({ item, featured, images }: { item: MediaCollection; featured?: boolean; images: Images[] }) {
   return (
@@ -32,8 +33,9 @@ export function CollectionCard({ item, featured, images }: { item: MediaCollecti
   );
 }
 
-function CollectionMedia({ item, images, loadingImages }: { item: MediaCollection; images: Images[]; loadingImages: boolean }) {
-  const { data: clips, loading: loadingClips, error } = useGetClips();
+function CollectionMedia({ item, captures }: { item: MediaCollection; captures: ReturnType<typeof useAddScreenshot> }) {
+  const { images, loading: loadingImages, loadError, fetchImages } = captures;
+  const { data: clips, loading: loadingClips, error, refetch, refreshing } = useGetClips();
   const clipsById = new Map(clips.map((clip) => [clip.id, clip]));
   const imagesById = new Map(images.map((image) => [image.fileId, image]));
   const selectedClips = item.clipIds.flatMap((id) => clipsById.get(id) ?? []);
@@ -46,13 +48,17 @@ function CollectionMedia({ item, images, loadingImages }: { item: MediaCollectio
     <Stack gap="xl">
       <section aria-labelledby="collection-screenshots">
         <Title order={2} id="collection-screenshots" mb="md">Capturas</Title>
-        <ScreenshotGallery images={selectedImages} loading={loadingImages && item.screenshotIds.length > 0}
-          emptyMessage="Esta colección todavía no tiene capturas disponibles." />
+        {loadError && item.screenshotIds.length > 0 &&
+          <LibraryError message="No pudimos cargar las capturas de esta colección." onRetry={fetchImages} retrying={loadingImages} />}
+        {(!loadError || !item.screenshotIds.length || selectedImages.length > 0) &&
+          <ScreenshotGallery images={selectedImages} loading={loadingImages && !images.length && item.screenshotIds.length > 0}
+            emptyMessage="Esta colección todavía no tiene capturas disponibles." />}
       </section>
       <section aria-labelledby="collection-clips">
         <Title order={2} id="collection-clips" mb="md">Clips</Title>
-        {error ? <Alert color="red">{error}</Alert> : loadingClips && item.clipIds.length ? <Skeleton height={180} /> :
-          selectedClips.length ? <ClipsGrid clips={selectedClips} /> :
+        {error && item.clipIds.length > 0 && <LibraryError message={error} onRetry={refetch} retrying={refreshing} />}
+        {loadingClips && item.clipIds.length ? <Skeleton height={180} /> :
+          selectedClips.length ? <ClipsGrid clips={selectedClips} /> : (!error || !item.clipIds.length) &&
             <LibraryEmpty icon={<IconVideoOff size={24} stroke={1.6} />} title="Aún no hay clips"
               description="Los clips de esta colección aparecerán aquí." />}
       </section>
@@ -63,10 +69,10 @@ function CollectionMedia({ item, images, loadingImages }: { item: MediaCollectio
 export function CollectionsPage() {
   const { collectionId } = useParams();
   const navigate = useNavigate();
-  const { openAccount } = useOutletContext<{ openAccount: () => void }>();
+  const { openAccount } = useOutletContext<AccountOutlet>();
   const { user, loading: authLoading } = useAuth();
-  const { data, loading, error, reload } = useCollections();
-  const { images, loading: loadingImages } = useAddScreenshot();
+  const { data, loading, error, reload, refreshing } = useCollections();
+  const captures = useAddScreenshot();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const item = data?.items.find((entry) => entry.id === collectionId);
@@ -80,25 +86,27 @@ export function CollectionsPage() {
       backLink={collectionId && <Anchor size="sm" component={Link} to="/colecciones">Volver a colecciones</Anchor>}
       actions={!collectionId && (
         <button type="button" className={library.primary} disabled={authLoading} aria-haspopup="dialog"
-          onClick={() => user ? setEditing(true) : openAccount()}>
+          onClick={() => user ? setEditing(true) : openAccount({
+            description: "Inicia sesión con Google para crear tu colección.",
+            resume: () => setEditing(true),
+          })}>
           <IconPlus size={17} aria-hidden="true" />
           Crear colección
         </button>
       )}
     >
+      {error && <LibraryError message="No pudimos cargar las colecciones." onRetry={reload} retrying={refreshing} />}
       {loading ? (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg" role="status" aria-label="Cargando colecciones">
           {[0, 1, 2].map((index) => <Skeleton key={index} height={240} radius="md" />)}
         </SimpleGrid>
-      ) : error ? (
-        <Alert color="red">No pudimos cargar las colecciones. <Anchor component="button" onClick={reload}>Reintentar</Anchor></Alert>
       ) : collectionId ? item ? (
-        <CollectionMedia key={item.id} item={item} images={images} loadingImages={loadingImages} />
-      ) : <Text>Colección no encontrada.</Text> : data?.items.length ? (
+        <CollectionMedia key={item.id} item={item} captures={captures} />
+      ) : !error && <Text>Colección no encontrada.</Text> : data?.items.length ? (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
-          {data.items.map((entry) => <CollectionCard key={entry.id} item={entry} featured={entry.id === data.featuredId} images={images} />)}
+          {data.items.map((entry) => <CollectionCard key={entry.id} item={entry} featured={entry.id === data.featuredId} images={captures.images} />)}
         </SimpleGrid>
-      ) : (
+      ) : !error && (
         <LibraryEmpty icon={<IconFolder size={24} stroke={1.6} />} title="Aún no hay colecciones"
           description="Las colecciones que se publiquen aparecerán aquí." />
       )}

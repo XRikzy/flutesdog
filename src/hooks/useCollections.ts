@@ -4,9 +4,11 @@ import { getCollections } from "../services/collections";
 export function useCollections() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getCollections>>>();
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const revision = useRef(0);
   const reload = useCallback(async () => {
     const request = ++revision.current;
+    setRefreshing(true);
     try {
       const result = await getCollections();
       if (request === revision.current) {
@@ -15,6 +17,8 @@ export function useCollections() {
       }
     } catch {
       if (request === revision.current) setError(true);
+    } finally {
+      if (request === revision.current) setRefreshing(false);
     }
   }, []);
 
@@ -23,5 +27,5 @@ export function useCollections() {
     return () => { revision.current++; };
   }, [reload]);
 
-  return { data, loading: !data && !error, error, reload };
+  return { data, loading: !data && !error, error, reload, refreshing };
 }

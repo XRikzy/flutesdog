@@ -186,7 +186,6 @@
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
-  box-shadow: var(--shadow-blue);
 }
 
 .authButton:hover {

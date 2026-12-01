@@ -23,7 +23,7 @@ export const PageTransition = ({ children }: { children: ReactNode }) => {
       <motion.div
         key={location.pathname}
         variants={pageVariants}
-        initial={reduceMotion ? false : "initial"}
+        initial={reduceMotion || location.pathname === "/" ? false : "initial"}
         animate="enter"
         exit={reduceMotion ? undefined : "exit"}
         style={{ width: "100%" }}

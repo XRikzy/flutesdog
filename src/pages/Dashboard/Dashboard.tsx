@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Container, Skeleton } from "@mantine/core";
+import { Container } from "@mantine/core";
 import {
   IconClipboard,
   IconScreenshot,
   IconLogout,
   IconFolder,
 } from "@tabler/icons-react";
-import { useGetClips } from "../../hooks/Clips/useGetClips";
 import { ClipsTable, ScreenshotsTable } from "./components";
 import { CollectionsPanel } from "./components/CollectionsPanel";
 import { useAuth } from "../../context/AuthContext";
@@ -14,14 +13,13 @@ import classes from "./css/Dashboard.module.css";
 
 const sections = [
   { id: "clips", label: "Clips", icon: IconClipboard },
-  { id: "screenshots", label: "Screenshots", icon: IconScreenshot },
+  { id: "screenshots", label: "Capturas", icon: IconScreenshot },
   { id: "collections", label: "Colecciones", icon: IconFolder },
 ];
 
 export function Dashboard() {
   const { user, logout } = useAuth();
   const [active, setActive] = useState("clips");
-  const { loading: clipsLoading } = useGetClips();
 
   if (!user) return null;
 
@@ -83,18 +81,9 @@ export function Dashboard() {
           </aside>
 
           {/* Main content */}
-          <main className={classes.content}>
-            {active === "collections" ? <CollectionsPanel /> : clipsLoading ? (
-              <div>
-                <Skeleton height={40} radius="md" mb="md" />
-                <Skeleton height={300} radius="md" />
-              </div>
-            ) : active === "clips" ? (
-              <ClipsTable />
-            ) : (
-              <ScreenshotsTable />
-            )}
-          </main>
+          <div className={classes.content}>
+            {active === "collections" ? <CollectionsPanel /> : active === "clips" ? <ClipsTable /> : <ScreenshotsTable />}
+          </div>
         </div>
       </Container>
     </div>

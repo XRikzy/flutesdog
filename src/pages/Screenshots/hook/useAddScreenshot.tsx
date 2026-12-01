@@ -1,49 +1,68 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { notifications } from "@mantine/notifications";
 import { getScreenshotImages } from "../service/screenshot.service";
 import { Images } from "../decorators/UImages";
-import { uploadMedia } from "../../../services/uploadMedia";
+import { uploadFileError, uploadMedia } from "../../../services/uploadMedia";
 
 export const useAddScreenshot = () => {
   const [loading, setLoading] = useState(true);
   const [images, setImages] = useState<Images[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [failedUpload, setFailedUpload] = useState<{ file: File; message: string }>();
+  const [fileError, setFileError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const request = useRef(0);
+  const transfer = useRef(false);
 
   const fetchImages = useCallback(async () => {
+    const current = ++request.current;
+    setLoading(true);
     try {
       const data = await getScreenshotImages();
-      setImages(Array.isArray(data) ? data : []);
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida");
+      if (current === request.current) {
+        setImages(data);
+        setLoadError(false);
+      }
     } catch {
-      notifications.show({ title: "Error", message: "No pudimos cargar las screenshots.", color: "red" });
+      if (current === request.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void fetchImages();
+    const invalidate = () => { request.current++; };
+    return invalidate;
   }, [fetchImages]);
 
   const addScreenshot = async (file?: File) => {
-    if (!file || uploading) return;
+    if (!file || transfer.current) return;
+    const invalid = uploadFileError(file, "screenshot");
+    setFileError(invalid || "");
+    setFailedUpload(undefined);
+    if (invalid) return;
+    transfer.current = true;
     setUploading(true);
     setProgress(0);
     try {
       await uploadMedia(file, "screenshot", setProgress);
+      setFailedUpload(undefined);
       await fetchImages();
-      notifications.show({ title: "¡Agregado!", message: "Screenshot subida correctamente." });
+      notifications.show({ message: "Captura subida correctamente." });
     } catch (error) {
-      notifications.show({
-        title: "Error de subida",
+      setFailedUpload({
+        file,
         message: error instanceof Error ? error.message : "No pudimos subir la imagen.",
-        color: "red",
       });
     } finally {
+      transfer.current = false;
       setUploading(false);
       setProgress(0);
     }
   };
 
-  return { fetchImages, loading, images, addScreenshot, uploading, progress };
+  return { fetchImages, loading, images, loadError, addScreenshot, uploading, progress, failedUpload, fileError };
 };

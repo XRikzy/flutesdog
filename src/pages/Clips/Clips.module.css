@@ -10,6 +10,7 @@
   color: white;
   background: linear-gradient(#0008, #000b), url("/assets/hero.png") center / cover;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .clipThumbnail {
@@ -28,6 +29,19 @@
   padding: 0.45rem 0.8rem;
   border-radius: var(--radius-sm);
   background: #000b;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.playPreview:is(:hover, :focus-visible) .playLabel {
+  background: var(--accent);
+  color: var(--bg-base);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clipThumbnail { transition: scale 350ms var(--ease-out); }
+  .playLabel svg { transition: translate 180ms var(--ease-out); }
+  .playPreview:is(:hover, :focus-visible) .clipThumbnail { scale: 1.035; }
+  .playPreview:is(:hover, :focus-visible) .playLabel svg { translate: 2px 0; }
 }
 
 .playPreview:focus-visible {
@@ -53,26 +67,23 @@
 .tagsRow {
   margin-block: 0.5rem;
   display: flex;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
 .tag {
   font-family: var(--font-body);
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-dim);
-  border: 1px solid var(--border-accent);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
   padding: 2px 8px;
   border-radius: 4px;
-  letter-spacing: 0.04em;
 }
 
 /* Sugerencias Dropdown */
 .suggestionsDropdown {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
   background: var(--bg-surface);
@@ -83,7 +94,6 @@
   max-height: 240px;
   overflow-y: auto;
   padding: 4px 0;
-  backdrop-filter: blur(12px);
 }
 
 .suggestionItem {
@@ -94,9 +104,9 @@
   border: 0;
   background: transparent;
   text-align: start;
-  padding: 8px 14px;
+  padding: 8px 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
   font-family: var(--font-body);
   font-size: 0.82rem;
   color: var(--text-secondary);
@@ -122,8 +132,6 @@
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   flex-shrink: 0;
 }
 
@@ -138,3 +146,4 @@
   color: #ff4a4a;
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
+.iframe:focus-visible { outline-offset: -3px; }

@@ -17,14 +17,16 @@ export const useGetClips = () => {
   const [data, setData] = useState(readCache);
   const [loading, setLoading] = useState(data.length === 0);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(true);
   const latestRequest = useRef(0);
   const loadDocuments = useCallback(async () => {
     const request = ++latestRequest.current;
-    setError(null);
+    setRefreshing(true);
     try {
       const data = await getClips();
       if (request !== latestRequest.current) return;
       setData(data);
+      setError(null);
       try {
         sessionStorage.setItem(cacheKey, JSON.stringify({ clips: data, savedAt: Date.now() }));
       } catch {
@@ -33,7 +35,10 @@ export const useGetClips = () => {
     } catch {
       if (request === latestRequest.current) setError("No pudimos cargar los clips.");
     } finally {
-      if (request === latestRequest.current) setLoading(false);
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -44,6 +49,7 @@ export const useGetClips = () => {
     data,
     error,
     loading,
+    refreshing,
     refetch: loadDocuments,
   };
 };

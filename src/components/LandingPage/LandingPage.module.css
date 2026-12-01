@@ -1,130 +1,137 @@
-.pageBackground {
-  min-height: calc(100svh - var(--app-shell-header-height, 78px));
-  background: linear-gradient(180deg, #121b2b 0, var(--bg-base) 440px);
-}
+.home { padding-inline: 16px; padding-bottom: 32px; }
 
-.home { padding-inline: clamp(12px, 3vw, 32px); padding-bottom: 40px; }
-
-.stage {
-  padding-bottom: clamp(26px, 4vw, 60px);
-}
 .mediaWindow {
-  padding: clamp(6px, 1vw, 10px);
-  border-radius: 16px;
-  background: linear-gradient(#ffffff21, #ffffff09);
-  box-shadow: inset 0 0 0 1px #ffffff22, 0 18px 52px #0006;
+  border-top: 1px solid var(--border);
+  padding-block-start: 20px;
 }
+
 .windowBar, .sectionHeader {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 8px 16px;
 }
-.windowBar { padding: 8px clamp(8px, 2vw, 16px) 14px; }
-.windowBar h2 { font-size: 0.9rem; font-weight: 500; }
+
+.windowBar { margin-bottom: 16px; }
 .windowBar a, .sectionHeader a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.875rem;
 }
-.mediaSkeleton { aspect-ratio: 16 / 9; }
+
+.mediaSkeleton {
+  --mantine-color-dark-4: var(--bg-elevated);
+  aspect-ratio: 16 / 9;
+}
 .latestClipWrapper {
   overflow: hidden;
-  border-radius: 12px;
-  background: #090b0e;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
 }
-.clipInfo { padding: 14px clamp(12px, 2vw, 24px); }
-.clipTitle { font: 500 clamp(18px, 3vw, 26px)/1.2 var(--font-display); letter-spacing: -0.03em; }
-.tagsRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.tag {
-  color: var(--accent);
-  background: var(--accent-dim);
-  border-radius: 8px;
-  padding: 3px 8px;
-  font-size: 0.75rem;
-}
-.empty { padding: 28px; color: var(--text-muted); }
 
-.chapter, .faqSection { margin-block: clamp(44px, 7vw, 96px); }
-.sectionHeader { margin-bottom: clamp(16px, 3vw, 30px); }
-.sectionTitle {
-  font: 500 clamp(30px, 4vw, 50px)/1.04 var(--font-display);
-  letter-spacing: -0.03em;
+.latestPlayer {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg-base);
 }
-.sectionTitle span { color: var(--accent); }
+.latestPlayer button { min-height: 44px; white-space: normal; }
+
+.clipInfo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 20px;
+  padding: clamp(16px, 2.4vw, 28px);
+}
+
+.clipInfo a, .clipInfo button { min-height: 44px; }
+.clipHeading { flex: 1 1 16rem; min-width: 0; }
+.clipTitle {
+  color: var(--text-primary);
+  font: 600 clamp(1.5rem, 3vw, 2.375rem)/1.1 var(--font-display);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.tagsRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; list-style: none; }
+.tag {
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.empty { padding: 24px 8px; color: var(--text-muted); }
+.chapter, .faqSection { margin-block: 48px; }
+.sectionHeader { margin-bottom: 16px; }
+.sectionTitle {
+  font: 500 clamp(1.5rem, 3vw, 2rem)/1.2 var(--font-display);
+}
+
 .clipTile {
-  display: block;
   min-width: 0;
   overflow: hidden;
-  color: var(--text-primary);
-  text-decoration: none;
-  background: #15171c;
-  border-radius: 18px;
   border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
 }
-.clipTile:hover { border-color: var(--border-hover); }
+
+.clipTile:hover, .clipTile:focus-within { border-color: var(--border-hover); }
 .clipPreview {
   position: relative;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 7px;
+  place-items: center;
   width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 0;
-  background: radial-gradient(ellipse at center, #1c3150, #0b101a 75%);
-  color: #fff;
+  background: var(--bg-elevated);
+  color: white;
   cursor: pointer;
 }
-.clipPreview::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  background: linear-gradient(transparent, #0005);
-  pointer-events: none;
-}
+
 .clipPreview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.playControl, .playText { position: relative; z-index: 1; }
 .playControl {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: #0a1525dc;
-  border: 1px solid #a7caffaa;
-  transition: background 150ms, color 150ms;
+  background: rgb(0 0 0 / 75%);
+  border: 1px solid rgb(255 255 255 / 25%);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
+
 .clipPreview:hover .playControl, .clipPreview:focus-visible .playControl {
-  background: #509dfc;
-  color: #0a0c11;
+  background: var(--accent);
+  color: var(--bg-base);
 }
-.clipPreview:focus-visible { outline-offset: -3px; }
-.playText { padding: 2px 8px; border-radius: 6px; background: #0a1525dc; font-size: 0.75rem; }
-.clipTile h3 { padding: 12px 12px 3px; font-size: 0.95rem; font-weight: 600; }
+
+.clipPreview:focus-visible { outline-offset: -4px; }
+.clipTile h3 { padding: 12px 16px 4px; font-size: 1rem; font-weight: 500; }
 .clipTile h3 a { color: inherit; text-decoration: none; }
 .clipTile h3 a:hover, .clipTile h3 a:focus-visible { color: var(--accent); }
-.clipTile p { padding: 0 12px 12px; font-size: 0.8rem; color: var(--text-muted); }
-.clipTile h3:last-child { padding-bottom: 12px; }
+.clipTile p { padding: 0 16px 16px; font-size: 0.875rem; color: var(--text-muted); }
+.clipTile h3:last-child { padding-bottom: 16px; }
 .featurePanel, .capturePanel {
-  border-radius: 18px;
-  padding: clamp(14px, 3vw, 28px);
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
 }
-.featurePanel {
-  border: 4px solid #2888ff;
-  background: #202f45;
-  box-shadow: inset 0 0 0 1px #a7caff, 0 0 32px #0068f039;
-}
-.capturePanel { border: 1px solid var(--border); background: var(--bg-surface); }
 
-.faqSection h2 { text-align: center; }
+.faqSection { max-width: 44rem; }
 .faqItem { border-bottom: 1px solid var(--border); }
 .faqTrigger {
-  min-height: 56px;
+  min-height: 52px;
   padding: 12px 4px;
   width: 100%;
   display: flex;
@@ -134,27 +141,44 @@
   color: var(--text-primary);
   background: transparent;
   border: 0;
-  text-align: left;
+  text-align: start;
   font: inherit;
   cursor: pointer;
 }
-.faqIcon { flex-shrink: 0; color: var(--accent); transition: transform 150ms; }
+
+.faqTrigger:hover { color: var(--accent); }
+.faqIcon { flex-shrink: 0; color: var(--text-muted); }
 .faqIconOpen { transform: rotate(45deg); }
-.faqAnswer { padding: 0 4px 14px; color: var(--text-secondary); }
-.closing {
-  padding: clamp(10px, 3vw, 28px);
+.faqAnswer { padding: 0 4px 16px; color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .clipPreview img { transition: scale 350ms var(--ease-out); }
+  .clipPreview:is(:hover, :focus-visible) img { scale: 1.035; }
+  .faqIcon { transition: transform 200ms var(--ease-out); }
+  .faqAnswer:not([hidden]) { animation: answer-arrival 220ms var(--ease-out) both; }
+}
+
+@keyframes answer-arrival {
+  from { opacity: 0.8; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  padding: clamp(18px, 4vw, 40px);
-  border-radius: 16px;
-  background: #000;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
 }
+
 .footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
 .footer a { color: var(--text-secondary); text-decoration: none; }
 .footer a:hover { color: var(--accent); }
-.footer .footerBrand { color: var(--text-primary); font: 500 1.35rem var(--font-display); letter-spacing: -0.03em; }
+.footer .footerBrand { color: var(--text-primary); font-weight: 600; }
+
+@media (min-width: 48rem) {
+  .home { padding-inline: 32px; }
+  .chapter, .faqSection { margin-block: 64px; }
+  .mediaWindow { padding-block-start: 24px; }
+}

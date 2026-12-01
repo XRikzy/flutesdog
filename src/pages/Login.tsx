@@ -9,10 +9,13 @@ interface LoginProps {
   opened: boolean;
   fromDashboard: boolean;
   onClose: () => void;
+  description?: string;
+  onSignedIn: () => void;
+  onExited: () => void;
 }
 
-export function Login({ opened, fromDashboard, onClose }: LoginProps) {
-  const { user, role, loading, signInWithGoogle, logout } = useAuth();
+export function Login({ opened, fromDashboard, description, onClose, onSignedIn, onExited }: LoginProps) {
+  const { user, loading, signInWithGoogle, logout } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startedLogin, setStartedLogin] = useState(false);
@@ -29,9 +32,18 @@ export function Login({ opened, fromDashboard, onClose }: LoginProps) {
   useEffect(() => {
     if (opened && !fromDashboard && startedLogin && user && !loading) {
       setStartedLogin(false);
-      onClose();
+      onSignedIn();
     }
-  }, [opened, fromDashboard, startedLogin, user, loading, onClose]);
+  }, [opened, fromDashboard, startedLogin, user, loading, onSignedIn]);
+
+  useEffect(() => {
+    if (!opened) {
+      attempt.current++;
+      setStartedLogin(false);
+      setBusy(false);
+      setError("");
+    }
+  }, [opened]);
 
   const handleAccount = async () => {
     const current = ++attempt.current;
@@ -52,14 +64,15 @@ export function Login({ opened, fromDashboard, onClose }: LoginProps) {
   };
 
   if (opened && fromDashboard && user && !loading) {
-    return <Navigate to={role === "admin" ? "/dashboard" : "/"} replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return (
-    <Modal opened={opened} onClose={close} centered size={420} radius={22}
+    <Modal opened={opened} onClose={close} centered size={420} radius={16}
       title={user ? "Mi cuenta" : "Iniciar sesión"}
-      closeButtonProps={{ "aria-label": "Cerrar inicio de sesión" }}
-      overlayProps={{ backgroundOpacity: 0.68, blur: 5 }}
+      closeButtonProps={{ "aria-label": user ? "Cerrar cuenta" : "Cerrar inicio de sesión" }}
+      transitionProps={{ onExited }}
+      overlayProps={{ backgroundOpacity: 0.72 }}
       styles={{ header: { backgroundColor: "transparent", borderBottom: 0 } }}
       classNames={{ content: classes.dialog, header: classes.header, title: classes.title, body: classes.body, close: classes.close }}>
       <Stack gap="lg">
@@ -67,8 +80,8 @@ export function Login({ opened, fromDashboard, onClose }: LoginProps) {
           <Avatar className={classes.avatar} src={user?.photoURL} alt="" size={52} radius={16} aria-hidden="true">
             <IconUser size={24} stroke={1.65} />
           </Avatar>
-          <Text size="sm" c="dimmed">
-            {user ? user.displayName || user.email || "Cuenta de Google" : "Entra con Google para compartir capturas con la comunidad."}
+          <Text size="sm">
+            {user ? user.displayName || user.email || "Cuenta de Google" : description || "Inicia sesión con Google para compartir clips y capturas."}
           </Text>
         </div>
         {error && <Alert role="alert" color="red">{error}</Alert>}
